@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { withErrorHandling } from "@/lib/api";
-import { getCreatorId, unauthorized } from "@/lib/session";
+import { getCreatorId, getIdentity, unauthorized } from "@/lib/session";
 import { generateSlug } from "@/lib/slug";
 import {
   resolvePlan,
   claimDemoSlot,
   releaseDemoSlot,
+  claimPendingActivation,
   maxExpiryDays,
   FREE_MAX_DEMOS,
   FREE_MAX_EXPIRY_DAYS,
@@ -26,8 +27,9 @@ export const POST = withErrorHandling(async (request: Request) => {
   // Identity comes from the session cookie, never from the request. A caller
   // supplying their own creator_id could spend someone else's free tier, or
   // mint a fresh one per demo and never hit the limit at all.
-  const creator_id = await getCreatorId();
-  if (!creator_id) return unauthorized();
+  const identity = await getIdentity();
+  if (!identity) return unauthorized();
+  const creator_id = identity.id;
 
   let body: unknown;
   try {
@@ -72,6 +74,12 @@ export const POST = withErrorHandling(async (request: Request) => {
 
   // ---- Plan limits ---------------------------------------------------------
   // Enforced here rather than in the form, because the form is the client's.
+  //
+  // Claim first: someone who has just bought Pro should not be told they are
+  // out of demos because they went straight back to the form without loading
+  // the dashboard.
+  await claimPendingActivation(supabase, creator_id, identity.email);
+
   const { plan } = await resolvePlan(supabase, creator_id);
 
   // Expiry is checked first because it costs nothing — no point claiming a

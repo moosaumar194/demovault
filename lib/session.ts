@@ -32,6 +32,29 @@ export async function getCreatorId(): Promise<string | null> {
   return user?.id ?? null;
 }
 
+/**
+ * The signed-in user's id plus the email a Gumroad purchase may be matched to.
+ *
+ * `email` is null unless the provider actually confirmed it. Automatic Pro
+ * activation matches on this address, so an unverified one would let anyone
+ * claim a stranger's purchase by signing up with their address. When it is
+ * null, auto-activation is simply skipped and the buyer pastes their license
+ * key by hand — the fallback that has always worked.
+ */
+export async function getIdentity(): Promise<{
+  id: string;
+  email: string | null;
+} | null> {
+  const user = await getUser();
+  if (!user) return null;
+
+  const verified =
+    Boolean(user.email_confirmed_at) ||
+    user.user_metadata?.email_verified === true;
+
+  return { id: user.id, email: verified ? user.email ?? null : null };
+}
+
 /** Standard 401 for the protected routes. */
 export function unauthorized(): NextResponse {
   return NextResponse.json(

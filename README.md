@@ -69,12 +69,48 @@ Creating a demo requires a GitHub account — see "Why sign-in" below.
    - Then **Generate a new client secret** and copy both values.
 2. **Supabase** → Authentication → Providers → GitHub → paste the client ID and
    secret → enable.
-3. **Supabase** → Authentication → URL Configuration → set Site URL to
-   `http://localhost:3000`, and add your production URL under Redirect URLs.
+3. **Supabase** → Authentication → URL Configuration → set Site URL, and add
+   every origin you sign in from under **Redirect URLs**:
+   - `http://localhost:3000/**`
+   - `https://your-app.vercel.app/**` (and any custom domain)
 
 A GitHub OAuth App allows only one callback URL, but since that URL points at
 Supabase rather than at you, one app covers both local and production —
 Supabase redirects onward to whichever of your URLs is on the allowlist above.
+
+**Two different redirects are involved, and mixing them up is the one mistake
+worth calling out.** Signing in on the deployed app while GitHub has your app's
+own URL saved produces *"The `redirect_uri` is not associated with this
+application."*
+
+| Value | Points at | Set in |
+| --- | --- | --- |
+| `redirect_uri` | Supabase's `/auth/v1/callback` | The GitHub OAuth App |
+| `redirect_to` | This app's `/auth/callback` | Supabase → Redirect URLs |
+
+GitHub only ever talks to Supabase, never to you — so the GitHub callback URL
+stays pointed at Supabase no matter how many environments you deploy to. To see
+exactly what Supabase sends GitHub:
+
+```bash
+curl -sSI "https://<your-project-ref>.supabase.co/auth/v1/authorize\
+?provider=github&redirect_to=https://your-app.vercel.app/auth/callback" \
+  | grep -i '^location:'
+```
+
+If a sign-in succeeds but lands you on `localhost` from a deployed site, the
+GitHub side is fine and the origin is missing from Redirect URLs.
+
+### Deploying
+
+Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, and `GUMROAD_PRODUCT_ID` in your host's
+environment settings. A quick check that they took: `GET /api/subscription` on
+the deployed URL should return `401`, not `500` — a config error surfaces as a
+500 (see `lib/api.ts`).
+
+Preview deployments get their own URLs, so sign-in fails there until those
+origins are allowlisted too.
 
 ### 6. Run
 

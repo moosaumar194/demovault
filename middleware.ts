@@ -45,12 +45,16 @@ export const config = {
      * Everything except:
      *  - static assets and the favicon
      *  - /view/*  and  /api/demos/<slug>  and  /api/demos/<slug>/unlock
+     *  - /api/gumroad-webhook
      *
-     * Those last three are the client-facing viewer paths. The people opening
-     * them have no account and never will, so spending a Supabase auth round
-     * trip on every demo view would be pure latency. Note `/api/demos` itself
-     * (the dashboard list) still matches — the exclusion needs a slug segment.
+     * The viewer paths are client-facing: the people opening them have no
+     * account and never will, so spending a Supabase auth round trip on every
+     * demo view would be pure latency. Note `/api/demos` itself (the dashboard
+     * list) still matches — the exclusion needs a slug segment.
+     *
+     * The webhook is called by Gumroad's servers, which carry no cookies at
+     * all, so there is never a session to refresh.
      */
-    "/((?!_next/static|_next/image|favicon\\.ico|view/|api/demos/[^/]+/?$|api/demos/[^/]+/unlock).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|view/|api/gumroad-webhook|api/demos/[^/]+/?$|api/demos/[^/]+/unlock).*)",
   ],
 };
