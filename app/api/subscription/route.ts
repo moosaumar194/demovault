@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { withErrorHandling } from "@/lib/api";
-import { getCreatorId, unauthorized } from "@/lib/session";
+import { getIdentity, unauthorized } from "@/lib/session";
 import {
   resolvePlan,
   countDemos,
   lifetimeDemosCreated,
+  claimPendingActivation,
   FREE_MAX_DEMOS,
 } from "@/lib/plan";
 
@@ -20,10 +21,17 @@ export const dynamic = "force-dynamic";
  * included so the dashboard does not have to hardcode it in a second place.
  */
 export const GET = withErrorHandling(async () => {
-  const creatorId = await getCreatorId();
-  if (!creatorId) return unauthorized();
+  const identity = await getIdentity();
+  if (!identity) return unauthorized();
 
+  const creatorId = identity.id;
   const supabase = getSupabaseAdmin();
+
+  // Pick up a purchase the Gumroad webhook parked before this account existed
+  // (or before it was signed in). Runs first so the plan below already
+  // reflects it, and the dashboard shows Pro on the very first load after
+  // checkout rather than only after a refresh.
+  await claimPendingActivation(supabase, creatorId, identity.email);
 
   const [planState, demoCount, lifetime] = await Promise.all([
     resolvePlan(supabase, creatorId),

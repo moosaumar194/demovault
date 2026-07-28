@@ -57,7 +57,7 @@ alter table public.subscriptions enable row level security;
 -- Counting live rows let a free user delete one and immediately create another,
 -- looping forever. Deleting a demo never decreases this number.
 --
--- `creator_id` is a Supabase auth user id (Google sign-in), not a browser
+-- `creator_id` is a Supabase auth user id (GitHub sign-in), not a browser
 -- value. That is the other half of the fix: a lifetime counter keyed to
 -- localStorage was reset by clearing site data.
 create table if not exists public.creator_stats (
@@ -69,9 +69,96 @@ create table if not exists public.creator_stats (
 alter table public.creator_stats enable row level security;
 
 -- No backfill. `creator_id` now holds a Supabase auth user id; every row that
--- predates Google sign-in is keyed to a dead localStorage UUID that no account
+-- predates GitHub sign-in is keyed to a dead localStorage UUID that no account
 -- will ever match. Seeding counts from those rows would only create orphaned
 -- entries. Old demos keep serving their links until expiry and then age out.
+
+-- ---------------------------------------------------------------------------
+-- Pending activations (Gumroad ping -> automatic Pro)
+-- ---------------------------------------------------------------------------
+-- Gumroad tells us about a sale as soon as it happens, but it only knows the
+-- buyer's *email*. DemoVault keys everything to a GitHub account id. The two
+-- cannot be matched at purchase time — the buyer may not even have signed in
+-- yet — so a confirmed sale parks here until an account with that verified
+-- email turns up, and is then converted into a real `subscriptions` row.
+--
+-- Nothing in this table is taken on trust: a row is only written after the
+-- license key has been verified against Gumroad's API server-side. See
+-- app/api/gumroad-webhook/route.ts for why that matters.
+create table if not exists public.pending_activations (
+  license_key text        primary key,
+  email       text        not null,
+  expires_at  timestamptz,
+  created_at  timestamptz not null default now(),
+  claimed_by  text,
+  claimed_at  timestamptz
+);
+
+-- Only unclaimed rows are ever looked up, and always by lower(email).
+create index if not exists pending_activations_unclaimed_idx
+  on public.pending_activations (lower(email))
+  where claimed_by is null;
+
+alter table public.pending_activations enable row level security;
+
+-- Convert a parked sale into a subscription, atomically.
+--
+-- Returns the license key that was claimed, or NULL when there was nothing to
+-- claim. Safe to call on every request: it is a no-op once the creator already
+-- has a subscription row.
+--
+-- `for update skip locked` means two simultaneous requests cannot both claim
+-- the same pending row, and the unique constraint on `subscriptions.license_key`
+-- is the second line of defence if they somehow race past it.
+create or replace function public.claim_pending_activation(
+  p_creator_id text,
+  p_email      text
+)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  rec record;
+begin
+  if p_email is null or btrim(p_email) = '' then
+    return null;
+  end if;
+
+  -- Already on Pro: nothing to do, and we must not consume a second license.
+  if exists (select 1 from public.subscriptions where creator_id = p_creator_id) then
+    return null;
+  end if;
+
+  select *
+    into rec
+    from public.pending_activations
+   where claimed_by is null
+     and lower(email) = lower(btrim(p_email))
+   order by created_at desc
+   limit 1
+     for update skip locked;
+
+  if not found then
+    return null;
+  end if;
+
+  insert into public.subscriptions
+    (creator_id, license_key, gumroad_email, status, plan, expires_at)
+  values
+    (p_creator_id, rec.license_key, rec.email, 'active', 'pro', rec.expires_at)
+  on conflict (license_key) do nothing;
+
+  update public.pending_activations
+     set claimed_by = p_creator_id,
+         claimed_at = now()
+   where license_key = rec.license_key;
+
+  return rec.license_key;
+end;
+$$;
 
 -- Claim one lifetime slot, atomically.
 --

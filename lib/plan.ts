@@ -33,11 +33,16 @@ export async function resolvePlan(
   supabase: SupabaseClient,
   creatorId: string
 ): Promise<PlanState> {
-  const { data: sub } = await supabase
+  const { data: sub, error } = await supabase
     .from("subscriptions")
     .select("license_key, status, expires_at")
     .eq("creator_id", creatorId)
     .maybeSingle();
+
+  // Never treat a failed read as "no subscription". A bad service-role key or
+  // an unreachable database would otherwise downgrade a paying user to free
+  // and report it as a perfectly normal 200.
+  if (error) throw databaseError(error, "read your subscription");
 
   if (!sub || sub.status !== "active") {
     return { plan: "free", expires_at: null };
@@ -77,10 +82,12 @@ export async function countDemos(
   supabase: SupabaseClient,
   creatorId: string
 ): Promise<number> {
-  const { count } = await supabase
+  const { count, error } = await supabase
     .from("demos")
     .select("id", { count: "exact", head: true })
     .eq("creator_id", creatorId);
+
+  if (error) throw databaseError(error, "count your demos");
 
   return count ?? 0;
 }
@@ -95,13 +102,16 @@ export async function lifetimeDemosCreated(
   supabase: SupabaseClient,
   creatorId: string
 ): Promise<number> {
-  // No row yet simply means nothing created. Errors are swallowed on purpose:
-  // this only feeds a usage bar, and it should not blank out the dashboard.
-  const { data } = await supabase
+  // No row yet simply means nothing created — `maybeSingle` reports that as
+  // data: null with no error. A real error is a different thing entirely and
+  // must not be rendered as "0 of 3 used".
+  const { data, error } = await supabase
     .from("creator_stats")
     .select("lifetime_demos_created")
     .eq("creator_id", creatorId)
     .maybeSingle();
+
+  if (error) throw databaseError(error, "read your demo usage");
 
   return data?.lifetime_demos_created ?? 0;
 }
@@ -113,6 +123,31 @@ export async function lifetimeDemosCreated(
  */
 function isMissingSchema(code?: string): boolean {
   return code === "PGRST202" || code === "PGRST205";
+}
+
+/** A Supabase error shape, narrowed to what is worth acting on. */
+interface QueryError {
+  code?: string;
+  message: string;
+}
+
+/**
+ * Turn a failed query into a throw, so `withErrorHandling` reports it instead
+ * of the caller inventing a plausible-looking default.
+ *
+ * `action` describes what was being attempted ("count your demos"), which is
+ * the part a 500 body is otherwise missing. An unapplied migration keeps its
+ * own wording so `lib/api.ts` can classify it as a 503.
+ */
+function databaseError(error: QueryError, action: string): Error {
+  if (isMissingSchema(error.code)) {
+    return new Error(
+      "Database is out of date: run supabase/schema.sql in the Supabase SQL " +
+        "Editor to create creator_stats and claim_demo_slot."
+    );
+  }
+
+  return new Error(`Could not ${action}: ${error.message}`);
 }
 
 /**
@@ -133,17 +168,40 @@ export async function claimDemoSlot(
     p_limit: limit,
   });
 
-  if (error) {
-    if (isMissingSchema(error.code)) {
-      throw new Error(
-        "Database is out of date: run supabase/schema.sql in the Supabase SQL " +
-          "Editor to create creator_stats and claim_demo_slot."
-      );
-    }
-    throw new Error(error.message);
-  }
+  if (error) throw databaseError(error, "reserve a demo slot");
 
   return (data as number | null) ?? null;
+}
+
+/**
+ * Turn a Gumroad purchase that arrived by webhook into this creator's Pro
+ * subscription, if one is waiting for their email address.
+ *
+ * Called on the read paths rather than at purchase time because that is the
+ * first moment both halves of the identity exist: Gumroad knows the buyer's
+ * email, DemoVault knows the GitHub account, and only the signed-in request
+ * has both. It is a no-op for the overwhelming majority of calls — one indexed
+ * lookup that finds nothing.
+ *
+ * Never throws. A creator who has already paid should not be locked out of
+ * their dashboard because this convenience step failed; the manual license box
+ * is still there, and `resolvePlan` is the actual authority on entitlement.
+ */
+export async function claimPendingActivation(
+  supabase: SupabaseClient,
+  creatorId: string,
+  email: string | null
+): Promise<void> {
+  if (!email) return;
+
+  const { error } = await supabase.rpc("claim_pending_activation", {
+    p_creator_id: creatorId,
+    p_email: email,
+  });
+
+  if (error && !isMissingSchema(error.code)) {
+    console.error("[claimPendingActivation] failed:", error);
+  }
 }
 
 /** Give a claimed slot back after a failed insert. Best effort. */
