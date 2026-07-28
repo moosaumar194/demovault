@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Read(//home/moosa/Websites/**)",
+      "Read(//home/moosa/**)",
+      "Bash(find / -maxdepth 4 -name \"node\" -type f -not -path \"*/proc/*\")",
+      "Bash(apt list *)",
+      "Bash(curl *)",
+      "Bash(sudo -n true)",
+      "Bash(python3 -c ' *)"
+    ]
+  }
+}
