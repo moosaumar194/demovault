@@ -270,3 +270,4 @@ not handing the client something the product exists to withhold:
 Row Level Security is enabled with no public policies, so a leaked `creator_id`
 cannot be used directly against the Supabase REST API — all access goes through
 these route handlers.
+# demovault
