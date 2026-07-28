@@ -1,0 +1,874 @@
+<!--
+  DemoVault Pro — custom Gumroad landing page.
+
+  This is deliberately a fragment, not a full document: Gumroad embeds it inside
+  its own page, and its sanitizer drops <!doctype>, <html>, <head>, <meta> and
+  <title>. Shipping them would only make every sanitization report noisy.
+-->
+<style>
+  /* ============================================================
+     Tokens. Dark is the product's native look; light is a full
+     first-class theme, not an inversion afterthought.
+     ============================================================ */
+  :root {
+    --bg:        #f6f8fb;
+    --bg-deep:   #eef2f7;
+    --surface:   #ffffff;
+    --surface-2: #f9fbfd;
+    --border:    #dde5ef;
+    --border-2:  #c9d5e4;
+    --text:      #0c1220;
+    --muted:     #55627c;
+    --faint:     #7a8699;
+    --accent:    #05966a;
+    --accent-2:  #0ea472;
+    --accent-ink:#ffffff;
+    --accent-dim:rgba(5,150,106,.10);
+    --danger:    #b4342f;
+    --danger-dim:rgba(180,52,47,.09);
+    --shadow:    0 1px 2px rgba(12,18,32,.05), 0 12px 32px -12px rgba(12,18,32,.16);
+    --shadow-lg: 0 2px 4px rgba(12,18,32,.05), 0 32px 64px -24px rgba(12,18,32,.24);
+    --dot:       rgba(12,18,32,.07);
+    --glow:      rgba(5,150,106,.13);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+    --r: 14px;
+    --maxw: 1120px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:        #080b11;
+      --bg-deep:   #05070b;
+      --surface:   #10151f;
+      --surface-2: #151b27;
+      --border:    #222b3b;
+      --border-2:  #303c50;
+      --text:      #e8ecf3;
+      --muted:     #97a3b8;
+      --faint:     #6d7a91;
+      --accent:    #2ee6a0;
+      --accent-2:  #24c98b;
+      --accent-ink:#04120c;
+      --accent-dim:rgba(46,230,160,.11);
+      --danger:    #ff7b72;
+      --danger-dim:rgba(255,123,114,.10);
+      --shadow:    0 1px 2px rgba(0,0,0,.5), 0 12px 32px -12px rgba(0,0,0,.7);
+      --shadow-lg: 0 2px 4px rgba(0,0,0,.5), 0 32px 64px -24px rgba(0,0,0,.85);
+      --dot:       rgba(232,236,243,.06);
+      --glow:      rgba(46,230,160,.13);
+    }
+  }
+  /* Manual override must beat the media query in both directions. */
+  :root[data-theme="light"] {
+    --bg:#f6f8fb; --bg-deep:#eef2f7; --surface:#fff; --surface-2:#f9fbfd;
+    --border:#dde5ef; --border-2:#c9d5e4; --text:#0c1220; --muted:#55627c; --faint:#7a8699;
+    --accent:#05966a; --accent-2:#0ea472; --accent-ink:#fff; --accent-dim:rgba(5,150,106,.10);
+    --danger:#b4342f; --danger-dim:rgba(180,52,47,.09);
+    --shadow:0 1px 2px rgba(12,18,32,.05),0 12px 32px -12px rgba(12,18,32,.16);
+    --shadow-lg:0 2px 4px rgba(12,18,32,.05),0 32px 64px -24px rgba(12,18,32,.24);
+    --dot:rgba(12,18,32,.07); --glow:rgba(5,150,106,.13);
+  }
+  :root[data-theme="dark"] {
+    --bg:#080b11; --bg-deep:#05070b; --surface:#10151f; --surface-2:#151b27;
+    --border:#222b3b; --border-2:#303c50; --text:#e8ecf3; --muted:#97a3b8; --faint:#6d7a91;
+    --accent:#2ee6a0; --accent-2:#24c98b; --accent-ink:#04120c; --accent-dim:rgba(46,230,160,.11);
+    --danger:#ff7b72; --danger-dim:rgba(255,123,114,.10);
+    --shadow:0 1px 2px rgba(0,0,0,.5),0 12px 32px -12px rgba(0,0,0,.7);
+    --shadow-lg:0 2px 4px rgba(0,0,0,.5),0 32px 64px -24px rgba(0,0,0,.85);
+    --dot:rgba(232,236,243,.06); --glow:rgba(46,230,160,.13);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 22px; }
+
+  a { color: inherit; }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  .skip {
+    position: absolute; left: -9999px; top: 8px;
+    background: var(--accent); color: var(--accent-ink);
+    padding: 10px 16px; border-radius: 8px; font-weight: 700; z-index: 999;
+  }
+  .skip:focus { left: 16px; }
+
+  h1, h2, h3 { line-height: 1.12; letter-spacing: -.025em; margin: 0; font-weight: 800; }
+  /* Capped at 3rem so "Send clients a demo." still fits the hero's left
+     column on desktop — above that it wraps and orphans the last word. */
+  h1 { font-size: clamp(2.1rem, 5.2vw, 3rem); }
+  h2 { font-size: clamp(1.65rem, 4.2vw, 2.5rem); }
+  h3 { font-size: 1.06rem; letter-spacing: -.012em; font-weight: 700; }
+  p  { margin: 0; }
+
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: .74rem; font-weight: 600;
+    letter-spacing: .1em; text-transform: uppercase; color: var(--accent);
+    background: var(--accent-dim); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+    padding: 6px 13px; border-radius: 999px;
+  }
+  .lead { color: var(--muted); font-size: clamp(1.02rem, 2.1vw, 1.19rem); }
+  .section-kicker {
+    font-family: var(--mono); font-size: .72rem; letter-spacing: .13em;
+    text-transform: uppercase; color: var(--faint); margin-bottom: 12px;
+  }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    font: inherit; font-weight: 700; letter-spacing: -.01em;
+    padding: 14px 26px; border-radius: 11px; border: 1px solid transparent;
+    cursor: pointer; text-decoration: none; text-align: center;
+    transition: transform .16s ease, box-shadow .16s ease, background .16s ease, border-color .16s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-primary {
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+    color: var(--accent-ink);
+    box-shadow: 0 1px 0 rgba(255,255,255,.22) inset, 0 10px 26px -10px var(--glow);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgba(255,255,255,.22) inset, 0 18px 34px -12px var(--glow); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost {
+    background: var(--surface); color: var(--text); border-color: var(--border-2);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+  .btn-lg { padding: 17px 34px; font-size: 1.06rem; }
+  .btn-block { width: 100%; }
+  @media (prefers-reduced-motion: reduce) {
+    .btn, .btn:hover { transform: none !important; transition: none; }
+  }
+
+  /* ---------- theme toggle ---------- */
+  .theme-toggle {
+    position: fixed; top: 14px; right: 14px; z-index: 60;
+    width: 40px; height: 40px; border-radius: 11px;
+    display: grid; place-items: center; cursor: pointer;
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    border: 1px solid var(--border); color: var(--muted);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transition: color .16s, border-color .16s;
+  }
+  .theme-toggle:hover { color: var(--accent); border-color: var(--accent); }
+  .theme-toggle svg { width: 18px; height: 18px; }
+  .icon-sun { display: none; }
+  @media (prefers-color-scheme: dark) { .icon-sun { display: block; } .icon-moon { display: none; } }
+  :root[data-theme="dark"] .icon-sun  { display: block; }
+  :root[data-theme="dark"] .icon-moon { display: none; }
+  :root[data-theme="light"] .icon-sun  { display: none; }
+  :root[data-theme="light"] .icon-moon { display: block; }
+
+  /* ---------- hero ---------- */
+  .hero {
+    position: relative; overflow: hidden;
+    padding: 78px 0 64px;
+    background:
+      radial-gradient(900px 420px at 50% -8%, var(--glow), transparent 68%),
+      radial-gradient(600px 300px at 88% 8%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%);
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+    background-size: 26px 26px;
+    -webkit-mask-image: radial-gradient(circle at 50% 22%, #000 0%, transparent 72%);
+            mask-image: radial-gradient(circle at 50% 22%, #000 0%, transparent 72%);
+  }
+  .hero .wrap { position: relative; z-index: 1; }
+  .hero-inner { display: grid; gap: 46px; align-items: center; }
+  @media (min-width: 940px) {
+    .hero { padding: 96px 0 80px; }
+    .hero-inner { grid-template-columns: 1.1fr .9fr; gap: 56px; }
+  }
+  .hero-copy > * + * { margin-top: 20px; }
+  .hero h1 .hl {
+    background: linear-gradient(100deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: var(--accent);
+  }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .price-line {
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+    font-family: var(--mono);
+  }
+  .price-big { font-size: 2.5rem; font-weight: 800; letter-spacing: -.03em; font-family: var(--sans); }
+  .price-note { color: var(--muted); font-size: .9rem; }
+  .microtrust {
+    display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: .86rem; color: var(--muted);
+  }
+  .microtrust span { display: inline-flex; align-items: center; gap: 7px; }
+  .tick { color: var(--accent); flex-shrink: 0; }
+
+  /* ---------- browser mock ---------- */
+  .mock {
+    position: relative; border-radius: 16px; overflow: hidden;
+    border: 1px solid var(--border-2); background: var(--surface);
+    box-shadow: var(--shadow-lg);
+  }
+  .mock-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 14px; background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .dots { display: flex; gap: 6px; flex-shrink: 0; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--border-2); display: block; }
+  .urlbar {
+    flex: 1; min-width: 0; font-family: var(--mono); font-size: .72rem;
+    color: var(--faint); background: var(--bg); border: 1px solid var(--border);
+    border-radius: 7px; padding: 5px 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .urlbar b { color: var(--accent); font-weight: 600; }
+  .mock-body { position: relative; height: 320px; background: var(--bg-deep); overflow: hidden; }
+  .fake-site { position: absolute; inset: 0; padding: 26px; opacity: .55; }
+  .fake-nav { display: flex; gap: 8px; align-items: center; margin-bottom: 26px; }
+  .fake-logo { width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(135deg, var(--accent), transparent); }
+  .bar { height: 9px; border-radius: 999px; background: var(--border-2); }
+  .fake-nav .bar { width: 44px; height: 7px; }
+  .fake-hero .bar { margin-bottom: 11px; }
+  .w90 { width: 90%; } .w70 { width: 70%; } .w50 { width: 50%; } .w35 { width: 35%; }
+  .fake-hero .big { height: 19px; background: var(--border-2); }
+  .fake-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 26px; }
+  .fake-card { height: 62px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+
+  /* watermark tiles — layered OVER the frame, as in the real product */
+  .wm { position: absolute; inset: -20%; pointer-events: none; z-index: 3;
+        display: grid; grid-template-columns: repeat(3, 1fr); align-content: space-around;
+        transform: rotate(-22deg); }
+  .wm span {
+    font-family: var(--mono); font-size: .78rem; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; text-align: center; white-space: nowrap;
+    color: var(--text); opacity: .13; padding: 16px 0;
+  }
+  .mock-glass {
+    position: absolute; inset: 0; z-index: 2;
+    background: linear-gradient(160deg, transparent 40%, color-mix(in srgb, var(--accent) 7%, transparent));
+  }
+  .chips { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 4;
+           display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: .7rem; font-weight: 600;
+    padding: 6px 11px; border-radius: 999px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid var(--border-2); color: var(--muted);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .chip.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 42%, transparent); }
+  .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .28; } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+  /* ---------- generic section ---------- */
+  section { padding: 76px 0; }
+  .section-head { max-width: 660px; margin-bottom: 44px; }
+  .section-head.center { margin-left: auto; margin-right: auto; text-align: center; }
+  .section-head p { margin-top: 14px; }
+  .alt { background: var(--bg-deep); border-block: 1px solid var(--border); }
+
+  /* ---------- problem ---------- */
+  .split { display: grid; gap: 18px; }
+  @media (min-width: 760px) { .split { grid-template-columns: 1fr 1fr; gap: 22px; } }
+  .panel { border-radius: var(--r); border: 1px solid var(--border); background: var(--surface); padding: 26px; }
+  .panel.bad { border-color: color-mix(in srgb, var(--danger) 34%, var(--border)); background: var(--danger-dim); }
+  .panel.good { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: var(--accent-dim); }
+  .panel h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .panel ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 11px; }
+  .panel li { display: flex; gap: 11px; font-size: .95rem; color: var(--muted); line-height: 1.5; }
+  .panel li b { color: var(--text); font-weight: 600; }
+  .mark { flex-shrink: 0; margin-top: 3px; }
+  .mark.x { color: var(--danger); }
+  .mark.c { color: var(--accent); }
+
+  /* ---------- steps ---------- */
+  .steps { display: grid; gap: 16px; counter-reset: s; }
+  @media (min-width: 700px) { .steps { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1000px) { .steps { grid-template-columns: repeat(4, 1fr); gap: 18px; } }
+  .step { position: relative; padding: 26px 22px; border-radius: var(--r);
+          background: var(--surface); border: 1px solid var(--border); }
+  .step-n {
+    display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
+    font-family: var(--mono); font-size: .82rem; font-weight: 700;
+    background: var(--accent-dim); color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    margin-bottom: 15px;
+  }
+  .step h3 { margin-bottom: 8px; }
+  .step p { font-size: .92rem; color: var(--muted); }
+
+  /* ---------- features ---------- */
+  .features { display: grid; gap: 16px; }
+  @media (min-width: 680px) { .features { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1000px) { .features { grid-template-columns: repeat(3, 1fr); } }
+  .feature {
+    padding: 26px 24px; border-radius: var(--r);
+    background: var(--surface); border: 1px solid var(--border);
+    transition: border-color .18s ease, transform .18s ease;
+  }
+  .feature:hover { border-color: var(--border-2); transform: translateY(-3px); }
+  @media (prefers-reduced-motion: reduce) { .feature:hover { transform: none; } }
+  .f-icon {
+    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--accent-dim); color: var(--accent); margin-bottom: 15px;
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+  .f-icon svg { width: 19px; height: 19px; }
+  .feature h3 { margin-bottom: 8px; }
+  .feature p { font-size: .92rem; color: var(--muted); }
+
+  /* ---------- comparison ---------- */
+  .table-scroll { overflow-x: auto; border-radius: var(--r); border: 1px solid var(--border); background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; min-width: 500px; font-size: .93rem; }
+  caption { text-align: left; padding: 18px 22px 0; color: var(--faint); font-size: .82rem; font-family: var(--mono); }
+  th, td { padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--border); }
+  thead th { font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-family: var(--mono); font-weight: 600; }
+  tbody th { font-weight: 600; color: var(--text); }
+  td { color: var(--muted); }
+  .col-pro { background: var(--accent-dim); color: var(--text); font-weight: 600; }
+  thead .col-pro { color: var(--accent); }
+  tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+
+  /* ---------- pricing ---------- */
+  .plans { display: grid; gap: 18px; max-width: 820px; margin: 0 auto; }
+  @media (min-width: 720px) { .plans { grid-template-columns: 1fr 1fr; gap: 20px; } }
+  .plan {
+    position: relative; padding: 30px 28px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column;
+  }
+  .plan.featured {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 24px 56px -28px var(--glow);
+  }
+  .plan-flag {
+    position: absolute; top: -11px; left: 28px;
+    font-family: var(--mono); font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+    background: var(--accent); color: var(--accent-ink); padding: 4px 11px; border-radius: 999px;
+  }
+  .plan-name { font-family: var(--mono); font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  .plan-price { display: flex; align-items: baseline; gap: 7px; margin: 12px 0 4px; }
+  .plan-price .amt { font-size: 2.9rem; font-weight: 800; letter-spacing: -.035em; }
+  .plan-price .per { color: var(--muted); font-size: .95rem; }
+  .plan-sub { color: var(--faint); font-size: .85rem; min-height: 1.4em; }
+  .plan ul { list-style: none; margin: 22px 0; padding: 0; display: grid; gap: 11px; flex: 1; }
+  .plan li { display: flex; gap: 10px; font-size: .93rem; color: var(--muted); }
+  .plan li b { color: var(--text); font-weight: 600; }
+  .pay-note { text-align: center; color: var(--faint); font-size: .84rem; margin-top: 22px; }
+
+  /* ---------- honesty ---------- */
+  .honest {
+    max-width: 760px; margin: 0 auto; padding: 26px 28px; border-radius: var(--r);
+    background: var(--surface); border: 1px dashed var(--border-2);
+  }
+  .honest h3 { margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  .honest p { color: var(--muted); font-size: .93rem; }
+  .honest p + p { margin-top: 11px; }
+  .honest b { color: var(--text); }
+
+  /* ---------- faq ---------- */
+  .faq { max-width: 760px; margin: 0 auto; display: grid; gap: 11px; }
+  details {
+    border: 1px solid var(--border); border-radius: var(--r);
+    background: var(--surface); overflow: hidden;
+  }
+  details[open] { border-color: var(--border-2); }
+  summary {
+    cursor: pointer; padding: 18px 22px; font-weight: 650; list-style: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: "+"; font-family: var(--mono); font-size: 1.25rem; color: var(--accent);
+    flex-shrink: 0; transition: transform .2s ease;
+  }
+  details[open] summary::after { content: "\2212"; }
+  .faq-body { padding: 0 22px 20px; color: var(--muted); font-size: .93rem; }
+  .faq-body p + p { margin-top: 10px; }
+
+  /* ---------- final cta ---------- */
+  .final {
+    position: relative; overflow: hidden; text-align: center;
+    background:
+      radial-gradient(700px 300px at 50% 110%, var(--glow), transparent 70%),
+      var(--bg-deep);
+    border-top: 1px solid var(--border);
+  }
+  .final .wrap > * + * { margin-top: 20px; }
+
+  footer { padding: 34px 0 110px; border-top: 1px solid var(--border); background: var(--bg); }
+  @media (min-width: 780px) { footer { padding-bottom: 40px; } }
+  .foot {
+    display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
+    color: var(--faint); font-size: .85rem;
+  }
+  .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
+  .brand-mark {
+    width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+    background: linear-gradient(140deg, var(--accent), var(--accent-2)); color: var(--accent-ink);
+  }
+  .brand-mark svg { width: 13px; height: 13px; }
+
+  /* ---------- sticky mobile buy ---------- */
+  .sticky-buy {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    display: flex; align-items: center; gap: 14px;
+    padding: 11px 16px calc(11px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--surface) 93%, transparent);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .sticky-buy .sp { font-weight: 800; font-size: 1.02rem; white-space: nowrap; }
+  .sticky-buy .sp small { display: block; font-weight: 500; font-size: .72rem; color: var(--faint); }
+  .sticky-buy .btn { flex: 1; padding: 13px 18px; }
+  @media (min-width: 780px) { .sticky-buy { display: none; } }
+
+  /* ---------- reveal ----------
+     Opt-IN, not opt-out. The hidden state is applied only once the early
+     script below confirms it can observe and un-hide these again. Hiding by
+     default would mean a blocked script tag renders 31 of 32 sections blank —
+     the content must never depend on JS merely to be visible. */
+  .js-anim .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+  .js-anim .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .js-anim .reveal { opacity: 1 !important; transform: none !important; transition: none; }
+  }
+</style>
+
+<script>
+  /* Arm the scroll animation before the body paints, so enabling it costs no
+     flash of already-visible content. If this never runs, nothing is hidden. */
+  (function () {
+    try {
+      if (!("IntersectionObserver" in window)) return;
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      document.documentElement.classList.add("js-anim");
+    } catch (e) {}
+  })();
+</script>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<button class="theme-toggle" id="themeBtn" type="button" aria-label="Switch between light and dark theme">
+  <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+</button>
+
+<main id="main">
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <div class="wrap">
+      <div class="hero-inner">
+
+        <div class="hero-copy">
+          <span class="eyebrow"><span data-gumroad-field="name">DemoVault Pro</span></span>
+
+          <h1>Send clients a demo.<br />Not <span class="hl">the source files</span>.</h1>
+
+          <p class="lead">
+            You finish the build, email a folder of HTML, and now they have everything —
+            before the invoice clears. DemoVault turns that folder into one watermarked
+            link that expires on your schedule, and tells you every time it's opened.
+          </p>
+
+          <div class="price-line">
+            <!-- Gumroad interpolates this with the live formatted price
+                 ("$6+ a month"), so the note must not repeat the period. -->
+            <span class="price-big" data-gumroad-field="price">$6 a month</span>
+            <span class="price-note">unlimited demos &middot; cancel anytime</span>
+          </div>
+
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" data-gumroad-action="buy" data-gumroad-option="Pro" data-gumroad-recurrence="monthly">
+              Get Pro — $6/month
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+            <a class="btn btn-ghost btn-lg" href="#pricing">See what's included</a>
+          </div>
+
+          <div class="microtrust">
+            <span><svg class="tick" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Free tier, no card needed</span>
+            <span><svg class="tick" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Sign in with GitHub</span>
+            <span><svg class="tick" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Cancel in one click</span>
+          </div>
+        </div>
+
+        <!-- browser mock -->
+        <div class="mock reveal" role="img" aria-label="Preview of a client-facing demo link: a watermarked website preview with an expiry countdown and a live view counter.">
+          <div class="mock-bar">
+            <div class="dots"><i></i><i></i><i></i></div>
+            <div class="urlbar">demovault.app/view/<b>iaov3vojsaxv</b></div>
+          </div>
+          <div class="mock-body">
+            <div class="fake-site" aria-hidden="true">
+              <div class="fake-nav">
+                <div class="fake-logo"></div>
+                <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+              </div>
+              <div class="fake-hero">
+                <div class="bar big w70"></div>
+                <div class="bar big w50"></div>
+                <div class="bar w90" style="margin-top:16px"></div>
+                <div class="bar w70"></div>
+                <div class="bar w35"></div>
+              </div>
+              <div class="fake-grid">
+                <div class="fake-card"></div><div class="fake-card"></div><div class="fake-card"></div>
+              </div>
+            </div>
+            <div class="mock-glass" aria-hidden="true"></div>
+            <div class="wm" aria-hidden="true">
+              <span>Preview — Acme Co</span><span>Preview — Acme Co</span><span>Preview — Acme Co</span>
+              <span>Preview — Acme Co</span><span>Preview — Acme Co</span><span>Preview — Acme Co</span>
+              <span>Preview — Acme Co</span><span>Preview — Acme Co</span><span>Preview — Acme Co</span>
+              <span>Preview — Acme Co</span><span>Preview — Acme Co</span><span>Preview — Acme Co</span>
+            </div>
+            <div class="chips">
+              <span class="chip on"><span class="pulse"></span> <span id="views">14</span> views</span>
+              <span class="chip">Expires in 30 days</span>
+              <span class="chip">Password on</span>
+              <span class="chip">Right-click blocked</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ PROBLEM ============ -->
+  <section class="alt">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <div class="section-kicker">The handoff problem</div>
+        <h2>The moment you attach a .zip, it's out of your hands</h2>
+        <p class="lead">Every freelancer learns this the same expensive way.</p>
+      </div>
+
+      <div class="split">
+        <div class="panel bad reveal">
+          <h3>
+            <svg class="mark x" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            Emailing the files
+          </h3>
+          <ul>
+            <li><svg class="mark x" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg><span>They have <b>the finished build</b> before they've paid a cent.</span></li>
+            <li><svg class="mark x" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Nothing stops it being forwarded to a cheaper developer.</span></li>
+            <li><svg class="mark x" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg><span>You have <b>no idea</b> whether they even opened it.</span></li>
+            <li><svg class="mark x" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg><span>The attachment lives in their inbox forever.</span></li>
+          </ul>
+        </div>
+
+        <div class="panel good reveal">
+          <h3>
+            <svg class="mark c" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            Sending a DemoVault link
+          </h3>
+          <ul>
+            <li><svg class="mark c" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Their name sits <b>across every screen</b> they show anyone.</span></li>
+            <li><svg class="mark c" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>The link <b>stops working</b> on the date you picked.</span></li>
+            <li><svg class="mark c" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>You see <b>every open</b> — so you know when to follow up.</span></li>
+            <li><svg class="mark c" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>There's no folder to forward. Just a URL you control.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section>
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <div class="section-kicker">How it works</div>
+        <h2>Four steps, about a minute</h2>
+        <p class="lead">No build step, no deploy, no hosting to configure.</p>
+      </div>
+
+      <div class="steps">
+        <div class="step reveal"><div class="step-n">1</div><h3>Paste your demo</h3><p>Drop in your HTML or upload the file. The markup goes straight into the database — never a folder your client can browse.</p></div>
+        <div class="step reveal"><div class="step-n">2</div><h3>Set the terms</h3><p>Name the client for the watermark, choose how long the link stays alive, add a password if the work is sensitive.</p></div>
+        <div class="step reveal"><div class="step-n">3</div><h3>Send one link</h3><p>They open a full-screen, watermarked preview. Right-click, text selection and the usual save shortcuts are disabled.</p></div>
+        <div class="step reveal"><div class="step-n">4</div><h3>Watch the views</h3><p>Your dashboard counts every open, so you know whether the invoice conversation is worth having yet.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section class="alt">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <div class="section-kicker">What's in the box</div>
+        <h2>Built for one job: showing work safely</h2>
+      </div>
+
+      <div class="features">
+        <div class="feature reveal">
+          <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20L20 4M9 20l11-11M4 13L13 4"/></svg></div>
+          <h3>Watermark that can't be styled away</h3>
+          <p>The client's name is drawn <em>over</em> the demo, in the parent page — not inside it. The demo's own CSS can't hide it and a cropped screenshot won't come out clean.</p>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></div>
+          <h3>Expiry enforced on the server</h3>
+          <p>Past the date you set, the viewer returns 410 and the markup simply never leaves the database. Not hidden with CSS — withheld.</p>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="18" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+          <h3>Optional password</h3>
+          <p>Checked on the server, never in the browser. A locked demo hands back nothing until the correct password is sent — so the HTML isn't sitting in the response waiting.</p>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <h3>View tracking</h3>
+          <p>Every open is counted. Silence after three opens is a very different conversation from silence after none.</p>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg></div>
+          <h3>Nothing in view-source</h3>
+          <p>There's no <code>.html</code> file at a guessable path. Ctrl+U on the link shows the DemoVault shell, not your markup.</p>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+          <h3>Your client never signs up</h3>
+          <p>They click a link and see the work. No account, no password to remember, no friction on the one thing you actually want them to do.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ COMPARISON ============ -->
+  <section>
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <div class="section-kicker">Free vs Pro</div>
+        <h2>Start free. Upgrade when three stops being enough.</h2>
+        <p class="lead">Every protection feature is in the free tier. Pro lifts the limits.</p>
+      </div>
+
+      <div class="table-scroll reveal">
+        <table>
+          <caption>Free is permanent — no trial clock.</caption>
+          <thead>
+            <tr><th scope="col">&nbsp;</th><th scope="col">Free</th><th scope="col" class="col-pro">Pro</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Demos</th><td>3, lifetime</td><td class="col-pro">Unlimited</td></tr>
+            <tr><th scope="row">Longest link expiry</th><td>7 days</td><td class="col-pro">30 days</td></tr>
+            <tr><th scope="row">Watermarking</th><td>Included</td><td class="col-pro">Included</td></tr>
+            <tr><th scope="row">Password protection</th><td>Included</td><td class="col-pro">Included</td></tr>
+            <tr><th scope="row">View tracking</th><td>Included</td><td class="col-pro">Included</td></tr>
+            <tr><th scope="row">Support</th><td>Best effort</td><td class="col-pro">Priority</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRICING ============ -->
+  <section id="pricing" class="alt">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <div class="section-kicker">Pricing</div>
+        <h2>One plan. Two ways to pay.</h2>
+        <p class="lead">Less than one hour of your rate, per year.</p>
+      </div>
+
+      <div class="plans">
+        <div class="plan featured reveal">
+          <span class="plan-flag">Most popular</span>
+          <span class="plan-name">Pro — Monthly</span>
+          <div class="plan-price"><span class="amt">$6</span><span class="per">/ month</span></div>
+          <p class="plan-sub">Billed monthly. Cancel any time.</p>
+          <ul>
+            <li><svg class="mark c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span><b>Unlimited</b> protected demos</span></li>
+            <li><svg class="mark c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span><b>30-day</b> link expiry</span></li>
+            <li><svg class="mark c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Watermark, password &amp; view tracking</span></li>
+            <li><svg class="mark c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Priority support</span></li>
+          </ul>
+          <a class="btn btn-primary btn-block" data-gumroad-action="buy" data-gumroad-option="Pro" data-gumroad-recurrence="monthly">Get Pro — $6/month</a>
+        </div>
+
+        <div class="plan reveal">
+          <span class="plan-name">Pro — Yearly</span>
+          <div class="plan-price"><span class="amt">$72</span><span class="per">/ year</span></div>
+          <p class="plan-sub">Same $6/month, one invoice instead of twelve.</p>
+          <ul>
+            <li><svg class="mark c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Everything in monthly</span></li>
+            <li><svg class="mark c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>One receipt a year for your books</span></li>
+            <li><svg class="mark c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Nothing to think about for 12 months</span></li>
+          </ul>
+          <a class="btn btn-ghost btn-block" data-gumroad-action="buy" data-gumroad-option="Pro" data-gumroad-recurrence="yearly">Get Pro — $72/year</a>
+        </div>
+      </div>
+
+      <p class="pay-note">
+        After checkout you'll get a license key by email. Paste it into your DemoVault
+        dashboard to unlock Pro. Manage or cancel your membership any time from Gumroad.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ HONESTY ============ -->
+  <section>
+    <div class="wrap">
+      <div class="honest reveal">
+        <h3>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+          Worth being honest about
+        </h3>
+        <p>
+          These are <b>deterrents aimed at non-technical clients, not encryption</b>. Anyone
+          comfortable with browser developer tools can still reach the markup — that's true of
+          anything served to a browser, and any tool claiming otherwise is overselling.
+        </p>
+        <p>
+          What DemoVault actually changes is the <b>social</b> cost. Casual reuse becomes awkward
+          and traceable: the client's name is on every frame, the link dies on schedule, and you
+          can see exactly when it was opened. For the handoff problem freelancers actually have,
+          that's the part that matters.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="alt">
+    <div class="wrap">
+      <div class="section-head center reveal">
+        <div class="section-kicker">Questions</div>
+        <h2>Before you buy</h2>
+      </div>
+
+      <div class="faq">
+        <details class="reveal">
+          <summary>Do I need Pro to try it?</summary>
+          <div class="faq-body"><p>No. The free tier gives you three demos with every protection feature switched on — watermarking, passwords, expiry and view tracking. Buy Pro when the third demo stops being enough.</p></div>
+        </details>
+        <details class="reveal">
+          <summary>How does the license key work?</summary>
+          <div class="faq-body"><p>Gumroad emails it the moment you check out. Paste it into your DemoVault dashboard and Pro unlocks. The key is verified against Gumroad on the server, and it's tied to one account.</p></div>
+        </details>
+        <details class="reveal">
+          <summary>Does my client need an account?</summary>
+          <div class="faq-body"><p>Never. They click your link and the demo opens. Accounts are only for you, the person creating demos — you sign in with GitHub, so there's no password to manage and your demos follow the account rather than the browser.</p></div>
+        </details>
+        <details class="reveal">
+          <summary>What happens to my demos if I cancel?</summary>
+          <div class="faq-body"><p>Your account drops back to the free tier. Existing links keep working until their expiry date. You'd only be able to create new demos again if you're under the free lifetime allowance.</p></div>
+        </details>
+        <details class="reveal">
+          <summary>Is yearly cheaper than monthly?</summary>
+          <div class="faq-body"><p>No — it's the same $72 either way. Yearly exists for people who'd rather handle one invoice than twelve. Pick whichever suits your bookkeeping.</p></div>
+        </details>
+        <details class="reveal">
+          <summary>Can I use it for something other than client demos?</summary>
+          <div class="faq-body"><p>Anything that's a self-contained HTML page works — pitch decks exported to HTML, prototypes, landing page concepts. If you'd otherwise email the file, this is the alternative.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FINAL CTA ============ -->
+  <section class="final">
+    <div class="wrap">
+      <h2 class="reveal">Stop handing over the work before you're paid</h2>
+      <p class="lead reveal" style="max-width:560px;margin-inline:auto">
+        Unlimited protected demos, 30-day links, priority support. Six dollars a month.
+      </p>
+      <div class="cta-row reveal" style="justify-content:center">
+        <a class="btn btn-primary btn-lg" data-gumroad-action="buy" data-gumroad-option="Pro" data-gumroad-recurrence="monthly">
+          Get Pro — $6/month
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a class="btn btn-ghost btn-lg" data-gumroad-action="buy" data-gumroad-option="Pro" data-gumroad-recurrence="yearly">Or $72/year</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span class="brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="18" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+      <span data-gumroad-field="name">DemoVault Pro</span>
+    </span>
+    <span>Your work, on your terms.</span>
+  </div>
+</footer>
+
+<div class="sticky-buy">
+  <span class="sp">$6<small>per month</small></span>
+  <a class="btn btn-primary" data-gumroad-action="buy" data-gumroad-option="Pro" data-gumroad-recurrence="monthly">Get Pro</a>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var root = document.documentElement;
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---- theme toggle: starts on system, remembers a manual choice ---- */
+  var store = null;
+  try { store = window.localStorage; } catch (e) { store = null; }
+
+  var saved = null;
+  try { saved = store && store.getItem("dv-theme"); } catch (e) { saved = null; }
+  if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved);
+
+  var btn = document.getElementById("themeBtn");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      var systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var current = root.getAttribute("data-theme") || (systemDark ? "dark" : "light");
+      var next = current === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { if (store) store.setItem("dv-theme", next); } catch (e) {}
+    });
+  }
+
+  /* ---- scroll reveal ---- */
+  var items = document.querySelectorAll(".reveal");
+  if (!root.classList.contains("js-anim")) {
+    /* never armed, so nothing was hidden — leave it alone */
+  } else if (reduced || !("IntersectionObserver" in window)) {
+    for (var i = 0; i < items.length; i++) items[i].classList.add("in");
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("in");
+        io.unobserve(entry.target);
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    for (var j = 0; j < items.length; j++) io.observe(items[j]);
+  }
+
+  /* ---- view counter in the mock ticks up once, then stops ---- */
+  var views = document.getElementById("views");
+  if (views && !reduced) {
+    var n = 0, target = 14;
+    var t = setInterval(function () {
+      n += 1;
+      views.textContent = String(n);
+      if (n >= target) clearInterval(t);
+    }, 70);
+  }
+})();
+</script>
