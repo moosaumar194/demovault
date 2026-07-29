@@ -166,6 +166,54 @@ and one real payment has gone through.
 
 ---
 
+## When — the eight-week sequence
+
+Order matters more than speed. The one-shot launches (Hacker News, Product
+Hunt) can only be spent once, so they go **after** the product has survived
+contact with real users — not before.
+
+| Week | Do this | Why now |
+| --- | --- | --- |
+| **0** | Stage 0 only. Domain, one real payment, Search Console. **Post nothing.** | A launch that sends traffic to a `vercel.app` link wastes every backlink it earns |
+| **1** | Post to r/SideProject. Start the daily comment habit. Publish article 1. | Low stakes, promotion allowed, real feedback |
+| **2** | YouTube video 1. Publish article 2. Fix whatever week 1 exposed. | First contact usually finds something broken |
+| **3** | Indie Hackers build story. Article 3. | Friendly audience, and it forces you to write your story properly |
+| **4** | **Show HN.** Article 4. | Brutal but high-signal. Be there all day to reply |
+| **5** | Breathe. Article 5. Fix what HN found. | Never stack two big launches |
+| **6** | **Product Hunt.** | Your best shot — spend it once everything else is tuned |
+| **7–8** | Weekly loop only. Reply to everyone. | Momentum comes from follow-through, not more launches |
+
+**Do not launch at all** if: the payment path still hasn't been tested by a
+real person, or you can't be at a keyboard that day. A launch you can't
+respond to is a launch wasted — the comments are the whole value.
+
+### Best times to post
+
+Rules of thumb, not laws. A good post at a bad time beats the reverse.
+
+| Platform | When | Notes |
+| --- | --- | --- |
+| Reddit | Tue–Thu, 6–9am ET | US morning. Avoid weekends |
+| Hacker News | Tue–Thu, 8–10am ET | Front page is decided in the first hour |
+| Product Hunt | Tue–Thu, **12:01am PT** | You get a full 24h day; launching later wastes hours |
+| X / Twitter | Weekdays, 9am–12pm ET | Reply to others more than you post |
+| YouTube | Thu–Sat | Lands before weekend viewing |
+
+Your audience is largely US/EU freelancers, so these are their working hours,
+not yours. Schedule if you need to.
+
+### After you post — the first 3 hours
+
+This is the part people skip, and it decides everything.
+
+- Reply to **every** comment, especially the critical ones
+- Never argue. "Fair — that's on the list" beats defending it
+- When someone reports a bug, fix it that day and reply again to say so
+- Write down the exact words people use for the problem. That is your next
+  headline and your next article title.
+
+---
+
 ## Stage 4 — Links & authority
 
 Do not buy links. Earn a few, slowly.
