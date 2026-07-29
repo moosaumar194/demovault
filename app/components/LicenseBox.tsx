@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { readJson, errorMessage } from "@/lib/fetchJson";
+import CancelMembership from "./CancelMembership";
 import { FREE_MAX_DEMOS, GUMROAD_PRODUCT_URL } from "@/lib/plan";
 import type { SubscriptionResponse } from "@/types/demo";
 
@@ -92,21 +93,7 @@ export default function LicenseBox({
               : "Pro active. Thank you!"}
           </p>
 
-          {/* Billing lives on Gumroad, so cancelling has to happen there. The
-              route resolves this customer's own subscription before bouncing
-              them, so it lands on their cancel screen rather than a home page
-              they then have to navigate. */}
-          <a
-            href="/api/subscription/manage"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-block text-sm text-slate-400 underline underline-offset-2 transition hover:text-slate-200"
-          >
-            Manage or cancel subscription
-          </a>
-          <span className="ml-1.5 text-xs text-slate-600">
-            opens Gumroad
-          </span>
+          <CancelMembership renewsAt={subscription.expires_at} />
         </>
       ) : (
         <>
