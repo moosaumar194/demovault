@@ -70,15 +70,21 @@ export const POST = withErrorHandling(async (request: Request) => {
 
   if (existing) return ok({ status: "already_active" });
 
-  // Upsert, because Gumroad retries a ping it did not see a 2xx for, and
-  // because a subscription renewal fires another ping for the same key.
+  // Insert-or-ignore, because Gumroad retries a ping it did not see a 2xx for,
+  // and a renewal fires another ping for the same key.
+  //
+  // `ignoreDuplicates` matters: a plain upsert rewrites the whole row, and the
+  // columns absent here — `claimed_by`, `claimed_at` — would be reset to null,
+  // erasing the record that this sale was already handed to an account. The
+  // parked expiry going stale costs nothing by comparison; `resolvePlan`
+  // re-verifies against Gumroad the moment it is used.
   const { error } = await supabase.from("pending_activations").upsert(
     {
       license_key: licenseKey,
       email: result.email,
       expires_at: result.expiresAt ? result.expiresAt.toISOString() : null,
     },
-    { onConflict: "license_key" }
+    { onConflict: "license_key", ignoreDuplicates: true }
   );
 
   if (error) {

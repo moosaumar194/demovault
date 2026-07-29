@@ -87,9 +87,14 @@ export async function verifyLicense(licenseKey: string): Promise<VerifyResult> {
     return unreachable("Could not reach Gumroad. Try again shortly.");
   }
 
-  // Gumroad having a bad day is not a verdict on this license. 429 included:
-  // being rate limited says nothing about whether the customer is paying.
-  if (response.status >= 500 || response.status === 429) {
+  // Only a 404 is an answer *about this license* — no such key for this
+  // product. Every other unhappy status is Gumroad having a bad day or
+  // refusing us: 5xx, a 429 rate limit, or a 401/403 because a token was
+  // revoked or they started requiring auth on this endpoint. None of those
+  // say anything about whether the customer is paying, and treating them as
+  // "not entitled" would downgrade every subscriber at once over our own
+  // misconfiguration.
+  if (!response.ok && response.status !== 404) {
     return unreachable(`Gumroad returned ${response.status}. Try again shortly.`);
   }
 
@@ -102,8 +107,9 @@ export async function verifyLicense(licenseKey: string): Promise<VerifyResult> {
     return unreachable("Unexpected response from Gumroad.");
   }
 
-  // 404 here means "no such license for this product" — the common typo case.
-  if (!response.ok || !body.success || !body.purchase) {
+  // A 404, or a 200 that reports failure: no such license for this product —
+  // the common typo case.
+  if (!body.success || !body.purchase) {
     return { ok: false, retryable: false, error: "Invalid license" };
   }
 
