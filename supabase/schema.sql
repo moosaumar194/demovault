@@ -128,7 +128,17 @@ begin
   end if;
 
   -- Already on Pro: nothing to do, and we must not consume a second license.
-  if exists (select 1 from public.subscriptions where creator_id = p_creator_id) then
+  --
+  -- Only a *live* entitlement blocks a claim. A lapsed row is still sitting
+  -- there after a subscription ends, and treating that as "already on Pro"
+  -- silently strands the most valuable customer there is: one who left and
+  -- came back. Their new purchase would park forever, claimed by nothing.
+  if exists (
+    select 1
+      from public.subscriptions
+     where creator_id = p_creator_id
+       and status in ('active', 'pending_cancellation')
+  ) then
     return null;
   end if;
 
@@ -145,11 +155,30 @@ begin
     return null;
   end if;
 
+  -- One license, one account. If it is already redeemed elsewhere, stop —
+  -- otherwise the upsert below would move it and quietly downgrade whoever
+  -- had it.
+  if exists (
+    select 1
+      from public.subscriptions
+     where license_key = rec.license_key
+       and creator_id <> p_creator_id
+  ) then
+    return null;
+  end if;
+
+  -- Conflict on creator_id, not license_key: the row being replaced is this
+  -- creator's own lapsed subscription, and it carries the *old* key.
   insert into public.subscriptions
     (creator_id, license_key, gumroad_email, status, plan, expires_at)
   values
     (p_creator_id, rec.license_key, rec.email, 'active', 'pro', rec.expires_at)
-  on conflict (license_key) do nothing;
+  on conflict (creator_id) do update
+     set license_key   = excluded.license_key,
+         gumroad_email = excluded.gumroad_email,
+         status        = 'active',
+         plan          = 'pro',
+         expires_at    = excluded.expires_at;
 
   update public.pending_activations
      set claimed_by = p_creator_id,
@@ -157,6 +186,12 @@ begin
    where license_key = rec.license_key;
 
   return rec.license_key;
+exception
+  -- Two requests raced past the checks above, or the license was bound
+  -- elsewhere in between. This is a convenience step on a read path: it must
+  -- never take down the caller's request. The manual license box still works.
+  when unique_violation then
+    return null;
 end;
 $$;
 
