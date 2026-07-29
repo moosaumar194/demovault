@@ -57,6 +57,11 @@ export type ExpiryDays = (typeof EXPIRY_OPTIONS)[number];
 export interface SubscriptionResponse {
   plan: "free" | "pro";
   expires_at: string | null;
+  /**
+   * Set when Pro is cancelled but still running out the period already paid
+   * for. Null means it is expected to renew.
+   */
+  cancels_at: string | null;
   /** Demos live right now. */
   demo_count: number;
   /** Demos ever created — what the free ceiling is measured against. */

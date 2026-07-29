@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { readJson, errorMessage } from "@/lib/fetchJson";
+import CancelMembership from "./CancelMembership";
+import { useGumroadHandoff } from "./useGumroadHandoff";
 import { FREE_MAX_DEMOS, GUMROAD_PRODUCT_URL } from "@/lib/plan";
 import type { SubscriptionResponse } from "@/types/demo";
 
@@ -12,6 +14,10 @@ export default function LicenseBox({
   subscription: SubscriptionResponse | null;
   onActivated: () => void;
 }) {
+  // A restart happens entirely on Gumroad, so returning to this tab is the
+  // only cue that the plan may have changed.
+  const { handedOff: restartHandedOff, arm: armRestart } =
+    useGumroadHandoff(onActivated);
   const [licenseKey, setLicenseKey] = useState("");
   const [email, setEmail] = useState("");
   const [activating, setActivating] = useState(false);
@@ -79,17 +85,51 @@ export default function LicenseBox({
       </div>
 
       {isPro ? (
-        <p className="mt-2 text-sm text-slate-400">
-          {subscription.expires_at
-            ? `Pro active — renews ${new Date(
-                subscription.expires_at
-              ).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}. Thank you!`
-            : "Pro active. Thank you!"}
-        </p>
+        <>
+          {subscription.cancels_at ? (
+            <>
+              <p className="mt-2 text-sm text-amber-300/90">
+                Cancelled — Pro ends {formatDate(subscription.cancels_at)}. You
+                keep everything until then.
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Changed your mind? You can restart from{" "}
+                <a
+                  href="/api/subscription/manage"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={armRestart}
+                  className="text-slate-400 underline underline-offset-2 hover:text-slate-200"
+                >
+                  your Gumroad subscription
+                </a>
+                .
+              </p>
+
+              {restartHandedOff && (
+                <p className="mt-2 text-sm text-slate-500">
+                  Restarted on Gumroad? Come back to this tab and it updates
+                  automatically.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-slate-400">
+                {subscription.expires_at
+                  ? `Pro active — renews ${formatDate(
+                      subscription.expires_at
+                    )}. Thank you!`
+                  : "Pro active. Thank you!"}
+              </p>
+
+              <CancelMembership
+                renewsAt={subscription.expires_at}
+                onCancelled={onActivated}
+              />
+            </>
+          )}
+        </>
       ) : (
         <>
           {/* Lifetime, not live: deleting a demo does not free a slot. */}
@@ -155,6 +195,14 @@ export default function LicenseBox({
       )}
     </div>
   );
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function UsageBar({ used, limit }: { used: number; limit: number }) {

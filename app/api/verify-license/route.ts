@@ -58,7 +58,9 @@ export const POST = withErrorHandling(async (request: Request) => {
       creator_id,
       license_key: licenseKey,
       gumroad_email: email,
-      status: "active",
+      // A licence can be activated while already winding down — they paid for
+      // the period, so it works, but it must not be recorded as renewing.
+      status: result.endsAt ? "pending_cancellation" : "active",
       plan: "pro",
       expires_at: result.expiresAt ? result.expiresAt.toISOString() : null,
     },
@@ -91,5 +93,6 @@ export const POST = withErrorHandling(async (request: Request) => {
     success: true,
     plan: "pro",
     expires_at: result.expiresAt ? result.expiresAt.toISOString() : null,
+    cancels_at: result.endsAt ? result.endsAt.toISOString() : null,
   });
 });

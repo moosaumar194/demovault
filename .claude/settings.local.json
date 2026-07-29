@@ -8,7 +8,9 @@
       "Bash(apt list *)",
       "Bash(curl *)",
       "Bash(sudo -n true)",
-      "Bash(python3 -c ' *)"
+      "Bash(python3 -c ' *)",
+      "Bash(vercel env *)",
+      "Bash(gumroad products *)"
     ]
   }
 }

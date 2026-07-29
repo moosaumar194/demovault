@@ -50,8 +50,19 @@ Fill in the values from **Supabase → Project Settings → API**:
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL — **base URL only**, no `/rest/v1/` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Publishable/anon key. Public by design — RLS-constrained, used only for sign-in. |
 | `SUPABASE_SERVICE_ROLE_KEY` | `service_role` secret key |
-| `GUMROAD_PRODUCT_ID` | Gumroad product id (for the Pro plan) |
+| `GUMROAD_PRODUCT_ID` | The product **id**, not its permalink — see below |
 | `GUMROAD_API_TOKEN` | Optional — see "Pro plan" below |
+
+`GUMROAD_PRODUCT_ID` must be the opaque id (`2um7qAC-9VyqQ5aEOeivhg==`), not
+the permalink from the product URL (`bnpvso`, `demovault-pro`).
+`/v2/licenses/verify` rejects a permalink with *"That license does not exist
+for the provided product"*, which `lib/gumroad.ts` reports as **"Invalid
+license"** — so a genuine, paid-up key looks fake and Pro can never activate.
+Read it off the API rather than the dashboard:
+
+```bash
+gumroad products view <permalink> --json | jq -r .product.id
+```
 
 The service role key is server-only and is never imported into a client
 component. `.env.local` is gitignored.

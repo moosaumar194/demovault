@@ -5,10 +5,18 @@
 
 const GUMROAD_VERIFY_URL = "https://api.gumroad.com/v2/licenses/verify";
 
+/**
+ * Give up on a slow Gumroad rather than holding a dashboard request open for
+ * however long undici's default happens to be. A timeout lands in the same
+ * bucket as any other outage: retryable, never a downgrade.
+ */
+const VERIFY_TIMEOUT_MS = 6000;
+
 /** The subset of Gumroad's `purchase` object we actually rely on. */
 interface GumroadPurchase {
   email?: string;
   recurrence?: string | null;
+  subscription_id?: string | null;
   created_at?: string;
   subscription_cancelled_at?: string | null;
   subscription_ended_at?: string | null;
@@ -18,9 +26,25 @@ interface GumroadPurchase {
   disputed?: boolean;
 }
 
+/**
+ * `retryable` separates "Gumroad says this licence is not entitled" from
+ * "Gumroad could not be asked". Collapsing the two is how an outage turns into
+ * a cancellation — see the failure branch of `resolvePlan`.
+ */
 export type VerifyResult =
-  | { ok: true; email: string; expiresAt: Date | null }
-  | { ok: false; error: string };
+  | {
+      ok: true;
+      email: string;
+      /** When to ask Gumroad again. */
+      expiresAt: Date | null;
+      /**
+       * Set when the subscription is running out its final paid period —
+       * cancelled, but not over yet. Null means it is expected to renew.
+       */
+      endsAt: Date | null;
+      subscriptionId: string | null;
+    }
+  | { ok: false; retryable: boolean; error: string };
 
 /**
  * Ask Gumroad whether a license key is real and currently entitled.
@@ -56,47 +80,99 @@ export async function verifyLicense(licenseKey: string): Promise<VerifyResult> {
         increment_uses_count: "false",
       }),
       cache: "no-store",
+      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
     });
   } catch {
-    return { ok: false, error: "Could not reach Gumroad. Try again shortly." };
+    // DNS, TLS, connection reset, or our own timeout firing.
+    return unreachable("Could not reach Gumroad. Try again shortly.");
+  }
+
+  // Gumroad having a bad day is not a verdict on this license. 429 included:
+  // being rate limited says nothing about whether the customer is paying.
+  if (response.status >= 500 || response.status === 429) {
+    return unreachable(`Gumroad returned ${response.status}. Try again shortly.`);
   }
 
   let body: { success?: boolean; purchase?: GumroadPurchase };
   try {
     body = await response.json();
   } catch {
-    return { ok: false, error: "Unexpected response from Gumroad." };
+    // Valid JSON is part of the contract, so a proxy's HTML error page here
+    // means something in front of Gumroad broke — not that the license is bad.
+    return unreachable("Unexpected response from Gumroad.");
   }
 
   // 404 here means "no such license for this product" — the common typo case.
   if (!response.ok || !body.success || !body.purchase) {
-    return { ok: false, error: "Invalid license" };
+    return { ok: false, retryable: false, error: "Invalid license" };
   }
 
   const purchase = body.purchase;
 
+  // Everything below is Gumroad answering clearly, so none of it is retryable.
+
   // Money that came back is not a valid entitlement.
   if (purchase.refunded || purchase.chargebacked || purchase.disputed) {
-    return { ok: false, error: "This purchase was refunded or disputed." };
+    return denied("This purchase was refunded or disputed.");
   }
 
-  // Per spec: a cancelled subscription does not activate. `subscription_ended_at`
-  // and `_failed_at` cover expiry and failed rebills.
-  if (purchase.subscription_cancelled_at) {
-    return { ok: false, error: "This subscription was cancelled." };
-  }
-  if (purchase.subscription_ended_at) {
-    return { ok: false, error: "This subscription has ended." };
-  }
   if (purchase.subscription_failed_at) {
-    return { ok: false, error: "This subscription's last payment failed." };
+    return denied("This subscription's last payment failed.");
   }
+
+  // `subscription_cancelled_at` is NOT the moment someone hit cancel — Gumroad
+  // sets it to the date the subscription is scheduled to stop, which is the end
+  // of the period already paid for, up to a year out. (The request time is
+  // `user_requested_cancellation_at`, which the license endpoint omits.) So the
+  // question is never "is this field set" but "has that date arrived".
+  //
+  // Reading its presence as "cancelled" locks a paid-up customer out the
+  // instant they schedule a cancellation — including out of activating the
+  // license they are still entitled to.
+  const now = Date.now();
+  const cancelledAt = parseDate(purchase.subscription_cancelled_at);
+  const endedAt = parseDate(purchase.subscription_ended_at);
+
+  if (endedAt && endedAt.getTime() <= now) {
+    return denied("This subscription has ended.");
+  }
+  if (cancelledAt && cancelledAt.getTime() <= now) {
+    return denied("This subscription was cancelled.");
+  }
+
+  // Still entitled — but if it is winding down, that end date is both what the
+  // customer should be told and the only sensible moment to look again.
+  const endsAt = earliest(cancelledAt, endedAt);
 
   return {
     ok: true,
     email: purchase.email ?? "",
-    expiresAt: nextRecheckDate(purchase.recurrence),
+    expiresAt: endsAt ?? nextRecheckDate(purchase.recurrence),
+    endsAt,
+    subscriptionId: purchase.subscription_id ?? null,
   };
+}
+
+function parseDate(value?: string | null): Date | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function earliest(a: Date | null, b: Date | null): Date | null {
+  if (!a) return b;
+  if (!b) return a;
+  return a.getTime() <= b.getTime() ? a : b;
+}
+
+/** Gumroad could not be asked. The caller must not read this as a "no". */
+function unreachable(error: string): VerifyResult {
+  return { ok: false, retryable: true, error };
+}
+
+/** Gumroad answered, and the answer was no. */
+function denied(error: string): VerifyResult {
+  return { ok: false, retryable: false, error };
 }
 
 /**
