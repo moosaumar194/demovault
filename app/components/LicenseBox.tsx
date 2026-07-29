@@ -79,17 +79,35 @@ export default function LicenseBox({
       </div>
 
       {isPro ? (
-        <p className="mt-2 text-sm text-slate-400">
-          {subscription.expires_at
-            ? `Pro active — renews ${new Date(
-                subscription.expires_at
-              ).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}. Thank you!`
-            : "Pro active. Thank you!"}
-        </p>
+        <>
+          <p className="mt-2 text-sm text-slate-400">
+            {subscription.expires_at
+              ? `Pro active — renews ${new Date(
+                  subscription.expires_at
+                ).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}. Thank you!`
+              : "Pro active. Thank you!"}
+          </p>
+
+          {/* Billing lives on Gumroad, so cancelling has to happen there. The
+              route resolves this customer's own subscription before bouncing
+              them, so it lands on their cancel screen rather than a home page
+              they then have to navigate. */}
+          <a
+            href="/api/subscription/manage"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-block text-sm text-slate-400 underline underline-offset-2 transition hover:text-slate-200"
+          >
+            Manage or cancel subscription
+          </a>
+          <span className="ml-1.5 text-xs text-slate-600">
+            opens Gumroad
+          </span>
+        </>
       ) : (
         <>
           {/* Lifetime, not live: deleting a demo does not free a slot. */}

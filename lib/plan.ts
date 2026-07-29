@@ -61,6 +61,21 @@ export async function resolvePlan(
   const result = await verifyLicense(sub.license_key);
 
   if (!result.ok) {
+    // An outage is not a cancellation. This customer has already paid, Gumroad
+    // simply failed to answer, so keep serving Pro.
+    //
+    // Nothing is written here on purpose. The row still reads "recheck due",
+    // which is what makes this self-heal on the next request once Gumroad is
+    // reachable — and `status: "expired"` is a one-way door, since the check
+    // above returns free for any non-active row without ever asking again.
+    if (result.retryable) {
+      console.warn(
+        `[resolvePlan] keeping ${creatorId} on Pro, Gumroad unreachable:`,
+        result.error
+      );
+      return { plan: "pro", expires_at: sub.expires_at };
+    }
+
     await supabase
       .from("subscriptions")
       .update({ status: "expired" })
