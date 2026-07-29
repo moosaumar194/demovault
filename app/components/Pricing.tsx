@@ -98,9 +98,11 @@ export default function Pricing() {
             <span className="text-base font-normal text-slate-400">/month</span>
           </p>
           <p className="mt-1 text-sm text-slate-500">
-            {isPro && subscription?.expires_at
-              ? `renews ${formatDate(subscription.expires_at)}`
-              : "or $72/year"}
+            {isPro && subscription?.cancels_at
+              ? `ends ${formatDate(subscription.cancels_at)}`
+              : isPro && subscription?.expires_at
+                ? `renews ${formatDate(subscription.expires_at)}`
+                : "or $72/year"}
           </p>
 
           <ul className="mt-6 space-y-3 text-sm">

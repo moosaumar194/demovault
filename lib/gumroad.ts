@@ -35,7 +35,13 @@ export type VerifyResult =
   | {
       ok: true;
       email: string;
+      /** When to ask Gumroad again. */
       expiresAt: Date | null;
+      /**
+       * Set when the subscription is running out its final paid period —
+       * cancelled, but not over yet. Null means it is expected to renew.
+       */
+      endsAt: Date | null;
       subscriptionId: string | null;
     }
   | { ok: false; retryable: boolean; error: string };
@@ -110,24 +116,53 @@ export async function verifyLicense(licenseKey: string): Promise<VerifyResult> {
     return denied("This purchase was refunded or disputed.");
   }
 
-  // Per spec: a cancelled subscription does not activate. `subscription_ended_at`
-  // and `_failed_at` cover expiry and failed rebills.
-  if (purchase.subscription_cancelled_at) {
-    return denied("This subscription was cancelled.");
-  }
-  if (purchase.subscription_ended_at) {
-    return denied("This subscription has ended.");
-  }
   if (purchase.subscription_failed_at) {
     return denied("This subscription's last payment failed.");
   }
 
+  // `subscription_cancelled_at` is NOT the moment someone hit cancel — Gumroad
+  // sets it to the date the subscription is scheduled to stop, which is the end
+  // of the period already paid for, up to a year out. (The request time is
+  // `user_requested_cancellation_at`, which the license endpoint omits.) So the
+  // question is never "is this field set" but "has that date arrived".
+  //
+  // Reading its presence as "cancelled" locks a paid-up customer out the
+  // instant they schedule a cancellation — including out of activating the
+  // license they are still entitled to.
+  const now = Date.now();
+  const cancelledAt = parseDate(purchase.subscription_cancelled_at);
+  const endedAt = parseDate(purchase.subscription_ended_at);
+
+  if (endedAt && endedAt.getTime() <= now) {
+    return denied("This subscription has ended.");
+  }
+  if (cancelledAt && cancelledAt.getTime() <= now) {
+    return denied("This subscription was cancelled.");
+  }
+
+  // Still entitled — but if it is winding down, that end date is both what the
+  // customer should be told and the only sensible moment to look again.
+  const endsAt = earliest(cancelledAt, endedAt);
+
   return {
     ok: true,
     email: purchase.email ?? "",
-    expiresAt: nextRecheckDate(purchase.recurrence),
+    expiresAt: endsAt ?? nextRecheckDate(purchase.recurrence),
+    endsAt,
     subscriptionId: purchase.subscription_id ?? null,
   };
+}
+
+function parseDate(value?: string | null): Date | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function earliest(a: Date | null, b: Date | null): Date | null {
+  if (!a) return b;
+  if (!b) return a;
+  return a.getTime() <= b.getTime() ? a : b;
 }
 
 /** Gumroad could not be asked. The caller must not read this as a "no". */

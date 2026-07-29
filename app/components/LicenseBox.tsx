@@ -81,19 +81,41 @@ export default function LicenseBox({
 
       {isPro ? (
         <>
-          <p className="mt-2 text-sm text-slate-400">
-            {subscription.expires_at
-              ? `Pro active — renews ${new Date(
-                  subscription.expires_at
-                ).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}. Thank you!`
-              : "Pro active. Thank you!"}
-          </p>
+          {subscription.cancels_at ? (
+            <>
+              <p className="mt-2 text-sm text-amber-300/90">
+                Cancelled — Pro ends {formatDate(subscription.cancels_at)}. You
+                keep everything until then.
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Changed your mind? You can restart from{" "}
+                <a
+                  href="/api/subscription/manage"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-slate-400 underline underline-offset-2 hover:text-slate-200"
+                >
+                  your Gumroad subscription
+                </a>
+                .
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-slate-400">
+                {subscription.expires_at
+                  ? `Pro active — renews ${formatDate(
+                      subscription.expires_at
+                    )}. Thank you!`
+                  : "Pro active. Thank you!"}
+              </p>
 
-          <CancelMembership renewsAt={subscription.expires_at} />
+              <CancelMembership
+                renewsAt={subscription.expires_at}
+                onCancelled={onActivated}
+              />
+            </>
+          )}
         </>
       ) : (
         <>
@@ -160,6 +182,14 @@ export default function LicenseBox({
       )}
     </div>
   );
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function UsageBar({ used, limit }: { used: number; limit: number }) {

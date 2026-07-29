@@ -19,6 +19,23 @@ export type Plan = "free" | "pro";
 export interface PlanState {
   plan: Plan;
   expires_at: string | null;
+  /**
+   * Set when Pro is running out its final paid period: still entitled, but it
+   * will not renew. Lets the UI say "ends" rather than "renews".
+   */
+  cancels_at: string | null;
+}
+
+/**
+ * Statuses that still entitle someone to Pro.
+ *
+ * `pending_cancellation` is Gumroad's own word for it: cancellation scheduled,
+ * period already paid for, access continues until it lapses.
+ */
+const LIVE_STATUSES = new Set(["active", "pending_cancellation"]);
+
+function freePlan(): PlanState {
+  return { plan: "free", expires_at: null, cancels_at: null };
 }
 
 /**
@@ -31,7 +48,8 @@ export interface PlanState {
  */
 export async function resolvePlan(
   supabase: SupabaseClient,
-  creatorId: string
+  creatorId: string,
+  options: { force?: boolean } = {}
 ): Promise<PlanState> {
   const { data: sub, error } = await supabase
     .from("subscriptions")
@@ -44,20 +62,26 @@ export async function resolvePlan(
   // and report it as a perfectly normal 200.
   if (error) throw databaseError(error, "read your subscription");
 
-  if (!sub || sub.status !== "active") {
-    return { plan: "free", expires_at: null };
+  if (!sub || !LIVE_STATUSES.has(sub.status)) {
+    return freePlan();
   }
+
+  // While winding down, the horizon *is* the end date — that is what makes the
+  // two distinguishable without a column of their own.
+  const cancelsAt =
+    sub.status === "pending_cancellation" ? sub.expires_at : null;
 
   // Null expiry = one-off purchase, nothing to renew.
-  if (!sub.expires_at) {
-    return { plan: "pro", expires_at: null };
+  const due = sub.expires_at
+    ? new Date(sub.expires_at).getTime() <= Date.now()
+    : false;
+
+  if (!due && !options.force) {
+    return { plan: "pro", expires_at: sub.expires_at, cancels_at: cancelsAt };
   }
 
-  if (new Date(sub.expires_at).getTime() > Date.now()) {
-    return { plan: "pro", expires_at: sub.expires_at };
-  }
-
-  // Horizon passed — ask Gumroad whether they are still paying.
+  // Horizon passed, or a caller that has reason to think this is stale — ask
+  // Gumroad whether they are still paying.
   const result = await verifyLicense(sub.license_key);
 
   if (!result.ok) {
@@ -73,23 +97,30 @@ export async function resolvePlan(
         `[resolvePlan] keeping ${creatorId} on Pro, Gumroad unreachable:`,
         result.error
       );
-      return { plan: "pro", expires_at: sub.expires_at };
+      return { plan: "pro", expires_at: sub.expires_at, cancels_at: cancelsAt };
     }
 
     await supabase
       .from("subscriptions")
       .update({ status: "expired" })
       .eq("creator_id", creatorId);
-    return { plan: "free", expires_at: null };
+    return freePlan();
   }
 
   const renewed = result.expiresAt ? result.expiresAt.toISOString() : null;
   await supabase
     .from("subscriptions")
-    .update({ expires_at: renewed, status: "active" })
+    .update({
+      expires_at: renewed,
+      status: result.endsAt ? "pending_cancellation" : "active",
+    })
     .eq("creator_id", creatorId);
 
-  return { plan: "pro", expires_at: renewed };
+  return {
+    plan: "pro",
+    expires_at: renewed,
+    cancels_at: result.endsAt ? result.endsAt.toISOString() : null,
+  };
 }
 
 /** How many demos this creator currently has live. */
