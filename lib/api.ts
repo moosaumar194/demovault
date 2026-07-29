@@ -27,8 +27,18 @@ export function withErrorHandling<Ctx>(
         message.startsWith("Database is out of date");
 
       console.error("[api]", err);
+
+      // Config and migration failures are worth showing: they are actionable,
+      // and say nothing an attacker could use. Everything else is an internal
+      // failure, and `databaseError` folds Postgres' own message into those —
+      // constraint and column names that belong in the log above, not in a
+      // response body.
       return NextResponse.json(
-        { error: message },
+        {
+          error: isConfigError
+            ? message
+            : "Something went wrong on our end. Please try again.",
+        },
         { status: isConfigError ? 503 : 500 }
       );
     }
