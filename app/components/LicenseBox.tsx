@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { readJson, errorMessage } from "@/lib/fetchJson";
 import CancelMembership from "./CancelMembership";
+import { useGumroadHandoff } from "./useGumroadHandoff";
 import { FREE_MAX_DEMOS, GUMROAD_PRODUCT_URL } from "@/lib/plan";
 import type { SubscriptionResponse } from "@/types/demo";
 
@@ -13,6 +14,10 @@ export default function LicenseBox({
   subscription: SubscriptionResponse | null;
   onActivated: () => void;
 }) {
+  // A restart happens entirely on Gumroad, so returning to this tab is the
+  // only cue that the plan may have changed.
+  const { handedOff: restartHandedOff, arm: armRestart } =
+    useGumroadHandoff(onActivated);
   const [licenseKey, setLicenseKey] = useState("");
   const [email, setEmail] = useState("");
   const [activating, setActivating] = useState(false);
@@ -93,12 +98,20 @@ export default function LicenseBox({
                   href="/api/subscription/manage"
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={armRestart}
                   className="text-slate-400 underline underline-offset-2 hover:text-slate-200"
                 >
                   your Gumroad subscription
                 </a>
                 .
               </p>
+
+              {restartHandedOff && (
+                <p className="mt-2 text-sm text-slate-500">
+                  Restarted on Gumroad? Come back to this tab and it updates
+                  automatically.
+                </p>
+              )}
             </>
           ) : (
             <>

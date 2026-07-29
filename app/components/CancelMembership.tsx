@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useGumroadHandoff } from "./useGumroadHandoff";
 import { FREE_MAX_DEMOS, FREE_MAX_EXPIRY_DAYS } from "@/lib/plan";
 
 /**
@@ -22,36 +23,9 @@ export default function CancelMembership({
   onCancelled?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [handedOff, setHandedOff] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLAnchorElement>(null);
-  const recheckedRef = useRef(false);
-
-  // Coming back to this tab after the handoff is the one moment we know the
-  // billing state may have just changed. `?refresh=1` skips the cached recheck
-  // horizon, so the plan reflects the cancellation now rather than a month
-  // from now, when the period would have lapsed anyway.
-  useEffect(() => {
-    if (!handedOff) return;
-
-    const recheck = async () => {
-      if (recheckedRef.current || document.visibilityState !== "visible") return;
-      recheckedRef.current = true;
-      try {
-        await fetch("/api/subscription?refresh=1", { cache: "no-store" });
-      } catch {
-        // Non-fatal. The plan still corrects itself when the period lapses.
-      }
-      onCancelled?.();
-    };
-
-    document.addEventListener("visibilitychange", recheck);
-    window.addEventListener("focus", recheck);
-    return () => {
-      document.removeEventListener("visibilitychange", recheck);
-      window.removeEventListener("focus", recheck);
-    };
-  }, [handedOff, onCancelled]);
+  const { handedOff, arm } = useGumroadHandoff(onCancelled);
 
   useEffect(() => {
     if (!open) return;
@@ -147,7 +121,7 @@ export default function CancelMembership({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => {
-                  setHandedOff(true);
+                  arm();
                   setOpen(false);
                 }}
                 className="rounded-lg bg-slate-200 px-4 py-2.5 text-center text-sm font-semibold text-slate-950 transition hover:bg-white"
