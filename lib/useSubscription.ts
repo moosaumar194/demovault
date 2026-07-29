@@ -25,10 +25,14 @@ export function useSubscription() {
   );
   const [loading, setLoading] = useState(true);
 
+  // Depend on the id, not the user object: Supabase hands back a fresh object
+  // on every token refresh, which would re-fetch for no reason.
+  const userId = user?.id ?? null;
+
   useEffect(() => {
     if (userLoading) return;
 
-    if (!user) {
+    if (!userId) {
       setSubscription(null);
       setLoading(false);
       return;
@@ -49,9 +53,7 @@ export function useSubscription() {
     return () => {
       active = false;
     };
-    // Re-runs on sign-in and sign-out; `user.id` rather than `user` because
-    // Supabase hands back a fresh object on every token refresh.
-  }, [user?.id, userLoading]);
+  }, [userId, userLoading]);
 
   return { subscription, loading: userLoading || loading, signedIn: !!user };
 }
